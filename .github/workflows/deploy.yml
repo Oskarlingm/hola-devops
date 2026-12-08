@@ -1,0 +1,51 @@
+name: CI/CD - Hola DevOps
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hola-devops-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar codigo fuente
+        uses: actions/checkout@v4
+
+      - name: Iniciar sesion en Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          echo "$DOCKERHUB_TOKEN" | docker login \
+            -u oskarlingm --password-stdin
+
+      - name: Construir imagen Docker
+        run: |
+          docker build --platform linux/amd64 \
+            -t oskarlingm/hola-devops:latest \
+            -t oskarlingm/hola-devops:$GITHUB_SHA .
+
+      - name: Publicar imagen en Docker Hub
+        run: |
+          docker push oskarlingm/hola-devops:$GITHUB_SHA
+          docker push oskarlingm/hola-devops:latest
+
+      - name: Desplegar automaticamente en Render
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
+            --header "Authorization: Bearer $RENDER_API_KEY" \
+            --header "Content-Type: application/json" \
+            --data "{\"imageUrl\":\"docker.io/oskarlingm/hola-devops:$GITHUB_SHA\"}"
