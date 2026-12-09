@@ -3,3 +3,7 @@
 **/.vs
 **/.vscode
 **/.git
+.github/
+tests/
+.env
+.env.*
